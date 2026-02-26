@@ -1,173 +1,37 @@
-apiVersion: datadoghq.com/v2alpha1
-kind: DatadogAgent
+apiVersion: apps/v1
+kind: Deployment
 metadata:
-  name: datadog
-  namespace: datadog
+  name: datadog-test-app
+  labels:
+    tags.datadoghq.com/env: "test10"
+    tags.datadoghq.com/service: "datadog-test-app"
+    tags.datadoghq.com/version: "1.0.0"
 spec:
-  # ==========================================
-  # 1. GLOBAL SETTINGS
-  # ==========================================
-  global:
-    clusterName: "ngdc-fps-eks-cluster-test9"
-    site: "ddog-gov.com"
-    registry: "093737011827.dkr.ecr.us-gov-west-1.amazonaws.com"
-    credentials:
-      apiSecret:
-        secretName: "datadog-secret"
-        keyName: "api-key"
-    tags:
-      - "env:test9"
-      - "service:eligibility-api"
-      - "team:peraton"
-      - "version:2026.02.06"
-      - "compliance:pii"
-      - "owner:christopher.bichsel@peraton.com"
-
-  # ==========================================
-  # 2. OVERRIDES & ENV VARS (Moved from features & ddTraceConfigs)
-  # ==========================================
-  override:
-    nodeAgent:
-      image:
-        name: "datadog/agent"
-        tag: "7.75.1"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: datadog-test-app
+  template:
+    metadata:
+      labels:
+        app: datadog-test-app
+        # These 3 labels tell Datadog to map the APM traces
+        tags.datadoghq.com/env: "test10"
+        tags.datadoghq.com/service: "datadog-test-app"
+        tags.datadoghq.com/version: "1.0.0"
+      annotations:
+        # Explicitly forces Datadog to inject the Node.js APM tracer
+        admission.datadoghq.com/js-lib.version: "latest" 
+    spec:
       containers:
-        agent:
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "256Mi"
-            limits:
-              cpu: "500m"
-              memory: "512Mi"
-      env:
-        # Core & Duplicate Hosts Fix
-        - name: DD_EC2_PREFER_IMDSV2
-          value: "true"
-        # SBOM / CSM Configs (Replaces the invalid csm block)
-        - name: DD_SBOM_ENABLED
-          value: "true"
-        - name: DD_SBOM_CONTAINER_IMAGE_ENABLED
-          value: "true"
-        # APM Trace Configs (Replaces the invalid ddTraceConfigs block)
-        - name: DD_INJECT_FORCE
-          value: "true"
-        - name: DD_TRACE_OTEL_ENABLED
-          value: "true"
-        - name: DD_METRICS_OTEL_ENABLED
-          value: "true"
-        - name: DD_LOGS_OTEL_ENABLED
-          value: "true"
-        - name: DD_DYNAMIC_INSTRUMENTATION_ENABLED
-          value: "true"
-        - name: DD_PROFILING_ENABLED
-          value: "auto"
-        - name: DD_TRACE_SAMPLE_RATE
-          value: "1.0"
-        - name: DD_TRACE_PROPAGATION_STYLE
-          value: "datadog,tracecontext,b3,xray"
-        - name: DD_TRACE_REQUEST_HEADER_TAGS
-          value: "X-Correlation-ID,X-Request-ID"
-        - name: DD_TAGS
-          value: "team:peraton,compliance:pii"
-        # Proxies
-        - name: HTTPS_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: HTTP_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: NO_PROXY
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-        - name: no_proxy
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-
-    clusterAgent:
-      image:
-        name: "datadog/cluster-agent"
-        tag: "7.75.1"
-      env:
-        - name: DD_EC2_PREFER_IMDSV2
-          value: "true"
-        - name: HTTPS_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: HTTP_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: NO_PROXY
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-        - name: no_proxy
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-
-    clusterChecksRunner:
-      image:
-        name: "datadog/agent"
-        tag: "7.75.1"
-      env:
-        - name: DD_EC2_PREFER_IMDSV2
-          value: "true"
-        - name: HTTPS_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: HTTP_PROXY
-          value: "http://10.111.225.254:8080"
-        - name: NO_PROXY
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-        - name: no_proxy
-          value: "localhost,127.0.0.1,::1,169.254.169.254,kubernetes.default.svc,cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-
-  # ==========================================
-  # 3. FEATURES (Cleaned and Validated)
-  # ==========================================
-  features:
-    clusterChecks:
-      enabled: true
-    orchestratorExplorer:
-      enabled: true
-    logCollection:
-      enabled: true
-      containerCollectAll: true
-    liveProcessCollection:
-      enabled: true
-    npm:
-      enabled: true
-    otlp:
-      receiver:
-        protocols:
-          grpc:
-            enabled: true
-          http:
-            enabled: true
-    apm:
-      instrumentation:
-        enabled: true
-        targets:
-          - name: "default-target"
-            ddTraceVersions:
-              java: "1"
-              python: "4"
-              js: "5"
-              php: "1"
-              dotnet: "3"
-              ruby: "2"
-            namespaceSelector:
-              matchExpressions:
-                - key: kubernetes.io/metadata.name
-                  operator: In
-                  values:
-                    - develop
-                    - aut-2526
-                    - core-2526
-                    - epe-2526
-                    - fot-2526
-                    - fpp-2526
-                    - isir-2526
-                    - mvd-2526
-                    - onl-2526
-                    - paper-2526
-                    - test-2526
-                    - aut-2627
-                    - core-2627
-                    - epe-2627
-                    - fot-2627
-                    - fpp-2627
-                    - isir-2627
-                    - mvd-2627
-                    - onl-2627
-                    - paper-2627
+      - name: test-app
+        # Pulled successfully through your gcr.io proxy
+        image: gcr.io/google-samples/node-hello:1.0
+        ports:
+        - containerPort: 8080
+        # This health check will automatically generate APM traces for us every 5 seconds!
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          periodSeconds: 5
